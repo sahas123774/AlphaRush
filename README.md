@@ -2,6 +2,8 @@
 
 **Think fast. Run faster.**
 
+To play:https://alpharush-pgus.onrender.com
+
 AlphaRush is a 3D trivia race for 2–10 players. Work out the answer, find its first letter in the arena and bring it back to the center. The first player to deliver the correct letter earns double points.
 
 ![AlphaRush home screen](screenshots/home.jpg)
