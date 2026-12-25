@@ -1,95 +1,67 @@
 # AlphaRush 1.2
 
-**Think fast. Run faster.** A multiplayer 3D trivia game for 2–10 players, with a separate solo practice mode.
+**Think fast. Run faster.**
+
+AlphaRush is a 3D trivia race for 2–10 players. Work out the answer, find its first letter in the arena and bring it back to the center. The first player to deliver the correct letter earns double points.
 
 ![AlphaRush home screen](screenshots/home.jpg)
 
-## Run locally
+## How to play
 
-Use Node.js 24 and a WebGL 2 browser. On Windows, extract the ZIP, open the AlphaRush folder and double-click **Play-AlphaRush.cmd**. The first launch installs dependencies and needs internet access. Keep the terminal open. To start from PowerShell instead, run these commands inside the folder containing package.json.
+Suppose the question is **“What is the capital of Japan?”** The answer is **Tokyo**, so you're looking for **T**.
 
-```powershell
-npm.cmd ci
-npm.cmd start
-```
-
-Open [localhost:3000](http://localhost:3000). Press Ctrl+C in the terminal to stop the server. If 3000 is busy, stop the other app or set a different PORT before starting with npm.
-
-## First match
-
-1. Pick a name and choose **Style**. Mix four original runners, eight colors, five headwear choices and four expressions.
-2. Choose **Solo practice** to learn the controls. For multiplayer, click **Create room**, choose a topic, number of questions, time limit and arena, then open the lobby.
-3. Share the six-character code with friends connected to the same server. To test on one laptop, use two tabs with different names. In the second tab, click **Join room**, enter the code and select **Ready up**.
-4. The host presses **Start match**. A three-second countdown precedes each question. Quick match pairs the next two waiting players automatically.
-5. Read the question. If the answer is Tokyo, find T on the minimap. Run to its pad and press **E**. A gold arrow points back to the center. Return to the blue circle and press **E** again. You can swap letters at another pad until you submit.
+1. Find one of the three T pads on your minimap.
+2. Race to the pad, jump over yellow hurdles and steer around the tall purple blocks.
+3. Press **E** to pick up the letter. If you change your mind, pick up another letter to replace it.
+4. Follow the gold arrow back to the blue circle and press **E** again to submit before time runs out.
 
 ![Question and letter arena](screenshots/arena.jpg)
 
+## Scoring
+
 | Delivery | Points |
 | --- | ---: |
-| First correct letter received by the server | 200 |
-| Every subsequent correct letter before time expires | 100 |
-| Incorrect submission or timeout | 0 |
+| First correct delivery | 200 |
+| Any other correct delivery before time runs out | 100 |
+| Wrong letter or no delivery | 0 |
 
-A wrong first attempt leaves the bonus available to everyone else. Submitting locks the answer. The reveal shows each letter, submission time and points after all players submit or the deadline expires. Highest total wins, including ties. All runners start at the same center point. The 78 pads change position each round. Every player sees three copies of each letter, one each in the inner, middle and outer zones. Any copy scores equally.
+Once you submit, your answer is locked. If the fastest runner brings back the wrong letter, the 200-point bonus is still up for grabs.
 
-## Private letter maps
+When everyone has submitted or time runs out, the game reveals the answer, each player's letter, delivery time and points. The highest total wins the match. Players tied for first share the win.
 
-A runner heading to V for Virat Kohli cannot give away the answer just by leading you to a pad. Every player at that pad sees a different letter, even in a ten-player room. The server sends you your personal labels and checks your pickup against them. The terrain, obstacles and player positions are shared. For any letter, the three distances from the center match across players, although obstacles can change the route.
+## Your private letter map
 
-Press **M** or tap the minimap to expand it. Tap again or press **Esc** to shrink it. The timer continues while the map is open.
+You can see where your friends are running, but following them won't give you the answer. The same pad might show **V** to you and **K** to a friend.
+
+All 78 pads move between rounds. Every player gets three copies of each letter, one in each zone of the arena. Each copy is worth the same, so look for the quickest route. A clear path to a farther pad can beat a shorter route through obstacles.
+
+Press **M** or tap the minimap to expand it. The clock keeps ticking while you look.
 
 ![Expanded personal letter map](screenshots/map.jpg)
 
-## Obstacle arena
+## Ways to play
 
-The playable radius is 96 units. The minimap shows all 78 pickups, yellow hurdles, purple blocks and the blue delivery circle. Hold a direction and jump a few steps before a yellow hurdle to clear it. You can also run around the ends. The taller X-marked blocks require a detour. Dash cannot pass through a solid barrier. Try a 30- or 45-second timer for your first match.
+- **Private room** — Create a match and share the six-character room code with friends. Once everyone is ready, the host starts the game.
+- **Quick match** — Pair up with another waiting player for a mixed quiz.
+- **Solo practice** — Learn the arena, try different routes and practice your jumps before racing friends.
 
-On desktop, jumps start locally on Space. On touch, they start when the button is pressed. The server simulates the same jump arc and validates the route and pickups. For extra performance choose Lite in the help menu.
+## Make the match yours
+
+Choose **Cricket**, **Telugu Movies** or **General Knowledge**, or play **Mixed** for questions from all three. The game includes 90 questions. With **Custom**, you can write your own quiz for friends.
+
+The host can choose **10, 15, 20 or 25 questions** and set the timer to **20, 30, 45 or 60 seconds** per round.
+
+Race through **Sunbeam Bay**, **Twilight Reef** or **Mint Summit**. Before the match, open **Style** to choose your runner, suit color, headwear and expression.
 
 ## Controls
 
-| Action | Desktop |
+| Action | Keyboard |
 | --- | --- |
-| Move | WASD or arrows |
-| Pick up, replace or deliver | E |
+| Move | WASD or arrow keys |
+| Pick up, swap or submit a letter | E |
 | Jump | Space |
-| Dash | Shift, with a three-second cooldown |
-| Switch camera | C |
-| Toggle private map | M or tap map |
-| Fullscreen, sound, help and history | Home screen buttons |
+| Dash | Shift |
+| Switch between overhead and chase views | C |
+| Expand or close the map | M |
 
-In overhead view, up is north. In chase view, turn with left/right and move forward/back with up/down. On touch devices use the joystick and buttons. The minimap stays north-up. For lower GPU load choose **? → Graphics → Lite**.
-
-## Topics and arenas
-
-Cricket, Telugu movies and General knowledge each have 30 questions. Mixed draws from all 90. Choose 10, 15, 20 or 25 rounds with 20, 30, 45 or 60 seconds each. Sunbeam Bay, Twilight Reef and Mint Summit are three visual themes for the same circular layout.
-
-For a custom quiz, choose **Custom** and enter at least as many distinct prompts as rounds. Use one line per question, starting the answer with A–Z.
-
-```text
-Tokyo | What is the capital of Japan?
-Sachin | What is Tendulkar's first name?
-```
-
-Specify first name or surname in the prompt whenever the expected initial could be ambiguous. The host can see their own custom quiz in advance.
-
-## Hosting from your own GitHub
-
-Use a new repository, separate from any other game. Commit the files inside this folder including package-lock.json and screenshots. Keep node_modules, local database files and .env out of Git. Create one Node.js web service with WebSockets, using the directory that contains package.json.
-
-| Setting | Value |
-| --- | --- |
-| Node | 24 |
-| Build command | npm ci --omit=dev |
-| Start command | npm start |
-| Health check path | /health |
-| Optional database variables | MONGO_URI and MONGO_DB=alpharush |
-
-Share the deployed URL **and** a room code. Localhost only points to the player's own device. Use one running server because active rooms and timers are held in memory. Restarting ends live games. If the host leaves, the next player inherits the room. If only one multiplayer participant remains, they return to the lobby. Rejoining an in-progress round is unsupported.
-
-## Storage and tests
-
-Match history is tied to a random key stored by the browser. It is not a password-based account. Clearing site data removes access to that browser's history. Appearance and name are local. The history screen displays the last ten completed matches. SQLite is the local default. Hosts with temporary filesystems can lose SQLite data on restarts. For persistent history, configure the server's MONGO_URI secret, grant access to a dedicated database and allow your host's outbound IP ranges in Atlas. Never send the URI to players. The game does not require MongoDB to run.
-
-Run **npm ci** with development dependencies, then **npm test**. The tests exercise question selection, 1,000 random layouts, distinct labels on shared pads, jumping at 30/60/144 Hz, obstacle collision, scoring, deadlines, privacy, room capacity and ten Socket.IO clients on ports 3198 and 3199. The application uses Three.js, Socket.IO, Express and locally served fonts. The server validates positions, pickups, timers and scoring. The browser predicts local movement and interpolates remote players. Public competitive use would need stronger identity, moderation and abuse controls.
+On mobile, use the joystick and on-screen buttons. Dash takes three seconds to recharge, so save it for a clear stretch or the final sprint home.
