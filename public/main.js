@@ -591,6 +591,8 @@ socket.on("state", (s) => {
   exitUntil = 0;
   if (r) clock = r.now - Date.now() + Math.min(120, ping / 2);
   if (!same) {
+    trail.length = 0;
+    lastMap = -Infinity;
     prev = "";
     transmit = 0;
     keys.clear();
@@ -611,6 +613,7 @@ socket.on("state", (s) => {
         };
     if (r?.phase === "reveal")
       beep(myself()?.points ? 720 : 245, 0.4, myself()?.points ? 1450 : 120);
+    if (r?.phase === "countdown") measurePing();
     if (r?.phase === "play") beep(455, 0.27, 910);
     render();
   } else {
@@ -622,38 +625,83 @@ socket.on("state", (s) => {
     document.querySelector(".score").replaceWith(nodes.querySelector(".score"));
   }
 });
+// Inputs take one trip to the server and poses another trip back.
+// Compare each pose with our prediction from that same point in time.
+const trail = [];
+function reconcile(p, x, z, now) {
+  const at = now - Math.min(400, ping);
+  while (trail.length > 1 && trail[1].t <= at) trail.shift();
+  const a = trail[0],
+    b = trail[1] || a;
+  if (!a || at < a.t - 20) return;
+  const fraction = a === b ? 0 : Math.max(0, (at - a.t) / (b.t - a.t));
+  // Trail positions exclude previous corrections. Apply the current offset
+  // only once so late snapshots cannot repeatedly correct the same error.
+  const dx = x - (a.x + (b.x - a.x) * fraction) - (p.offsetX || 0),
+    dz = z - (a.z + (b.z - a.z) * fraction) - (p.offsetZ || 0);
+  const error = Math.hypot(dx, dz);
+  // A major divergence (for example after tab suspension) needs a fresh anchor.
+  if (error > 8) {
+    p.x = x;
+    p.z = z;
+    p.fixX = p.fixZ = 0;
+    resolve(p);
+    trail.length = 0;
+    return;
+  }
+  const slack = p.walk ? 0.19 : 0.025;
+  const weight = error > slack ? (error - slack) / error : 0;
+  p.fixX = dx * weight;
+  p.fixZ = dz * weight;
+}
+function smoothPose(p, dt, now) {
+  if (p.fixX || p.fixZ) {
+    const blend = 1 - Math.exp(-dt * (p.walk ? 5 : 10));
+    const x = p.x,
+      z = p.z;
+    p.x += p.fixX * blend;
+    p.z += p.fixZ * blend;
+    p.fixX *= 1 - blend;
+    p.fixZ *= 1 - blend;
+    resolve(p);
+    p.offsetX = (p.offsetX || 0) + (p.x - x);
+    p.offsetZ = (p.offsetZ || 0) + (p.z - z);
+  }
+  trail.push({ t: now, x: p.x - (p.offsetX || 0), z: p.z - (p.offsetZ || 0) });
+  while (trail.length > 1 && trail[0].t < now - 600) trail.shift();
+}
 socket.on("poses", (rows) => {
   if (r?.phase !== "play") return;
+  const now = performance.now();
   for (const [id, x, z, y, angle, cool, burst] of rows) {
     const p = players[id];
     if (!p) continue;
-    p.target = { x, z, y, angle };
     p.cool = cool;
     p.burst = burst;
     if (id === socket.id) {
-      const dist = Math.hypot(p.x - x, p.z - z),
-        weight = dist > 3 ? 1 : 0.32;
-      p.x += (x - p.x) * weight;
-      p.z += (z - p.z) * weight;
-      // Vertical motion is already simulated from the input edge at display rate.
-      // A delayed position snapshot must never rewind the jump.
-      resolve(p);
-    }
+      if (!myself().done) reconcile(p, x, z, now);
+    } else p.target = { x, z, y, angle };
   }
 });
-setInterval(() => {
-  if (socket.connected && playing()) {
-    const t = performance.now();
-    socket.timeout(2000).emit("pingtime", (e) => {
-      if (!e) ping = Math.round(performance.now() - t);
-    });
-  }
-}, 2500);
+function measurePing() {
+  if (!socket.connected || !playing()) return;
+  const t = performance.now();
+  socket.timeout(2000).emit("pingtime", (e) => {
+    if (!e) {
+      const sample = performance.now() - t;
+      ping = Math.round(ping ? ping * 0.75 + sample * 0.25 : sample);
+    }
+  });
+}
+setInterval(measurePing, 2000);
 let last = 0,
   transmit = 0,
   prev = "",
   paint = 0,
   sec = -1;
+let fpsStart = 0,
+  frameCount = 0,
+  fps = 0;
 let atlas = null,
   lastMap = 0,
   lastDraw = 0;
@@ -663,7 +711,7 @@ function updateText(node, text) {
 function map() {
   const canvas = $("map"),
     expanded = canvas.classList.contains("expanded");
-  const pixels = mobile ? (expanded ? 900 : 300) : 1200;
+  const pixels = mobile ? (expanded ? 900 : 300) : expanded ? 1200 : 600;
   if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
   const screen = canvas.getContext("2d");
   const me = players[socket.id];
@@ -751,6 +799,12 @@ function map() {
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  frameCount++;
+  if (now - fpsStart >= 1000) {
+    fps = Math.round((frameCount * 1000) / (now - fpsStart));
+    fpsStart = now;
+    frameCount = 0;
+  }
   const left = Math.max(0, (r?.end - Date.now() - clock) / 1000);
   if (playing()) {
     const me = players[socket.id],
@@ -779,7 +833,8 @@ function frame(now) {
         transmit = now;
       }
 
-      move(me, { x: dx, z: dz }, dt);
+      move(me, { x: input[0], z: input[1] }, dt);
+      smoothPose(me, dt, now);
     }
     if (!go) {
       me.y = me.vy = 0;
@@ -794,7 +849,7 @@ function frame(now) {
     }
     if (now - paint > 40) {
       paint = now;
-      if (!mobile || now - lastMap >= 76 || !atlas) {
+      if (now - lastMap >= (mobile ? 76 : 60) || !atlas) {
         map();
         lastMap = now;
       }
@@ -830,7 +885,8 @@ function frame(now) {
       if (!touch)
         updateText(
           $("ping"),
-          (ping ? ping + " ms · " : "") +
+          (fps ? fps + " FPS · " : "") +
+            (ping ? ping + " ms · " : "") +
             (me.cool > 0 ? "Dash " + me.cool.toFixed(1) + "s" : "Dash ready"),
         );
       $("bar").style.transform =

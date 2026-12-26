@@ -35,7 +35,7 @@ function box(p, c, x, y, z, w, h, d, r = 0.1) {
   return mesh(
     p,
     cached([w, h, d, r].join("/"), () =>
-      compact && r < 0.05
+      r < 0.05
         ? new T.BoxGeometry(w, h, d)
         : new RoundedBoxGeometry(w, h, d, compact ? 1 : 2, r),
     ),
@@ -70,7 +70,7 @@ function disc(p, c, x, y, z, r, h, base = r, n = 48) {
           1,
           base / r,
           1,
-          compact && r < 5 ? Math.min(n, 24) : n,
+          r < 5 ? Math.min(n, compact ? 24 : 32) : n,
         ),
     ),
     c,
@@ -87,7 +87,12 @@ function ring(p, c, x, y, z, r, t) {
     cached(
       "r" + r + " " + t,
       () =>
-        new T.TorusGeometry(r, t, compact ? 4 : 8, compact && r < 5 ? 32 : 72),
+        new T.TorusGeometry(
+          r,
+          t,
+          compact ? 4 : 6,
+          r < 5 ? (compact ? 32 : 40) : 72,
+        ),
     ),
     mat(c, true),
     x,
@@ -563,12 +568,13 @@ export function scene(canvas, mobile = false) {
       : "linear-gradient(#3695ff 0%,#72dfff 38%,#fff4c2 70%)";
     size = "";
   }
-  let ratio = 1.2,
+  let desktopScale = 1,
+    ratio = 1.2,
     sampleStart = 0,
     frames = 0;
   function draw(t, players, id, chase, yaw, bag) {
     // Adjust the 3D buffer only. UI and map stay sharp.
-    if (mobile && low && mode === "game") {
+    if ((!mobile || low) && mode === "game") {
       frames++;
       if (t - sampleStart >= 2) {
         const fps = frames / (t - sampleStart);
@@ -577,7 +583,19 @@ export function scene(canvas, mobile = false) {
             0.75,
             Math.min(1.2, ratio + (fps < 28 ? -0.15 : fps > 52 ? 0.05 : 0)),
           );
-          if (next !== ratio) {
+          if (!mobile) {
+            const adjusted = Math.max(
+              0.65,
+              Math.min(
+                1,
+                desktopScale + (fps < 42 ? -0.12 : fps > 58 ? 0.04 : 0),
+              ),
+            );
+            if (adjusted !== desktopScale) {
+              desktopScale = adjusted;
+              size = "";
+            }
+          } else if (next !== ratio) {
             ratio = next;
             size = "";
           }
@@ -599,9 +617,16 @@ export function scene(canvas, mobile = false) {
             low ? ratio : 1.65,
             Math.sqrt((low ? 500000 : 1000000) / (w * h)),
           )
-        : low
-          ? 0.8
-          : Math.min(devicePixelRatio, 1.65);
+        : play
+          ? desktopScale *
+            Math.min(
+              low ? 0.8 : 1.65,
+              devicePixelRatio,
+              Math.sqrt((low ? 1100000 : 2200000) / (w * h)),
+            )
+          : low
+            ? 0.8
+            : Math.min(devicePixelRatio, 1.65);
       renderer.setDrawingBufferSize(w, h, scale);
       camera.clearViewOffset();
       camera.aspect = w / h;
