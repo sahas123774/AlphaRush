@@ -1,6 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "/addons/geometries/RoundedBoxGeometry.js";
 import { colors, radius, obstacles } from "./rules.js";
+let compact = false;
 const pi = Math.PI,
   tau = 2 * pi,
   geo = new Map(),
@@ -33,7 +34,11 @@ function mesh(p, g, c, x, y, z) {
 function box(p, c, x, y, z, w, h, d, r = 0.1) {
   return mesh(
     p,
-    cached([w, h, d, r].join("/"), () => new RoundedBoxGeometry(w, h, d, 2, r)),
+    cached([w, h, d, r].join("/"), () =>
+      compact && r < 0.05
+        ? new T.BoxGeometry(w, h, d)
+        : new RoundedBoxGeometry(w, h, d, compact ? 1 : 2, r),
+    ),
     c,
     x,
     y,
@@ -43,7 +48,10 @@ function box(p, c, x, y, z, w, h, d, r = 0.1) {
 function ball(p, c, x, y, z, w, h = w, d = w) {
   const m = mesh(
     p,
-    cached("ball", () => new T.SphereGeometry(1, 20, 14)),
+    cached(
+      "ball",
+      () => new T.SphereGeometry(1, compact ? 12 : 20, compact ? 9 : 14),
+    ),
     c,
     x,
     y,
@@ -56,8 +64,14 @@ function disc(p, c, x, y, z, r, h, base = r, n = 48) {
   const m = mesh(
     p,
     cached(
-      "c" + base / r + " " + n,
-      () => new T.CylinderGeometry(1, base / r, 1, n),
+      "c" + base / r + " " + n + ":" + (r < 5),
+      () =>
+        new T.CylinderGeometry(
+          1,
+          base / r,
+          1,
+          compact && r < 5 ? Math.min(n, 24) : n,
+        ),
     ),
     c,
     x,
@@ -70,7 +84,11 @@ function disc(p, c, x, y, z, r, h, base = r, n = 48) {
 function ring(p, c, x, y, z, r, t) {
   const m = mesh(
     p,
-    cached("r" + r + " " + t, () => new T.TorusGeometry(r, t, 8, 72)),
+    cached(
+      "r" + r + " " + t,
+      () =>
+        new T.TorusGeometry(r, t, compact ? 4 : 8, compact && r < 5 ? 32 : 72),
+    ),
     mat(c, true),
     x,
     y,
@@ -255,10 +273,11 @@ function tile(g, ch, x, y, z, s, index) {
   a.scale.setScalar(s);
   return a;
 }
-export function scene(canvas) {
+export function scene(canvas, mobile = false) {
+  compact = mobile;
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !mobile,
     alpha: true,
     powerPreference: "high-performance",
   });
@@ -544,21 +563,59 @@ export function scene(canvas) {
       : "linear-gradient(#3695ff 0%,#72dfff 38%,#fff4c2 70%)";
     size = "";
   }
+  let ratio = 1.2,
+    sampleStart = 0,
+    frames = 0;
   function draw(t, players, id, chase, yaw, bag) {
+    // Adjust the 3D buffer only. UI and map stay sharp.
+    if (mobile && low && mode === "game") {
+      frames++;
+      if (t - sampleStart >= 2) {
+        const fps = frames / (t - sampleStart);
+        if (sampleStart && t - sampleStart < 3) {
+          const next = Math.max(
+            0.75,
+            Math.min(1.2, ratio + (fps < 28 ? -0.15 : fps > 52 ? 0.05 : 0)),
+          );
+          if (next !== ratio) {
+            ratio = next;
+            size = "";
+          }
+        }
+        frames = 0;
+        sampleStart = t;
+      }
+    } else {
+      frames = sampleStart = 0;
+    }
     const w = innerWidth,
       h = innerHeight,
       portrait = w / h < 0.92,
       play = mode === "game";
     if (size !== w + ":" + h) {
-      renderer.setPixelRatio(low ? 0.8 : Math.min(devicePixelRatio, 1.65));
-      renderer.setSize(w, h, false);
+      const scale = mobile
+        ? Math.min(
+            devicePixelRatio,
+            low ? ratio : 1.65,
+            Math.sqrt((low ? 500000 : 1000000) / (w * h)),
+          )
+        : low
+          ? 0.8
+          : Math.min(devicePixelRatio, 1.65);
+      renderer.setDrawingBufferSize(w, h, scale);
       camera.clearViewOffset();
       camera.aspect = w / h;
-      camera.fov = play ? 61 : 36;
+      camera.fov = play ? (mobile && portrait ? 72 : 61) : 36;
       if (!play) {
         const cx =
           mode === "custom" ? (portrait ? 0.5 : 0.255) : portrait ? 0.5 : 0.715;
-        const cy = portrait ? (mode === "custom" ? 0.246 : 0.378) : 0.485;
+        const cy = portrait
+          ? mode === "custom"
+            ? 0.246
+            : mobile
+              ? 0.35
+              : 0.378
+          : 0.485;
         camera.setViewOffset(w, h, (0.5 - cx) * w, (0.5 - cy) * h, w, h);
       }
       camera.updateProjectionMatrix();
@@ -574,15 +631,18 @@ export function scene(canvas) {
         me.z + Math.cos(yaw) * dist,
       );
       camera.lookAt(me.x - Math.sin(yaw) * 3, 1.12, me.z - Math.cos(yaw) * 3);
+      camera.updateMatrixWorld();
       for (const g of towers) {
         const x = g.position.x - me.x,
           z = g.position.z - me.z;
         const front = x * Math.sin(yaw) + z * Math.cos(yaw);
-        g.visible = !(
-          front > 1 &&
-          front < dist + 3 &&
-          Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw)) < 2.8
-        );
+        g.visible =
+          (!low || x * x + z * z < 50 * 50) &&
+          !(
+            front > 1 &&
+            front < dist + 3 &&
+            Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw)) < 2.8
+          );
       }
       const letter = bag.length === 1 ? bag : "";
       if (carrying && carrying.name !== letter) {
@@ -638,6 +698,10 @@ export function scene(canvas) {
       tiles.forEach((m, i) => {
         const dx = m.position.x - camera.position.x,
           dz = m.position.z - camera.position.z;
+        if (low && dx * dx + dz * dz > 60 * 60) {
+          m.visible = false;
+          return;
+        }
         m.quaternion.copy(camera.quaternion);
         m.position.y = 2.55 + 0.14 * Math.sin(t * 2 + i);
         const distance = Math.hypot(m.position.x - me.x, m.position.z - me.z);
@@ -657,7 +721,11 @@ export function scene(canvas) {
           );
       });
     } else {
-      const d = portrait ? 17.6 : Math.max(8.95, 12 / (w / h));
+      const d = portrait
+        ? mobile && mode === "home"
+          ? 20
+          : 17.6
+        : Math.max(8.95, 12 / (w / h));
       camera.position.set(0, portrait ? 4.4 : 3.42, d);
       camera.lookAt(0, 1.55, 0);
       avatar.rotation.y = -0.32 + 0.23 * Math.sin(t * 0.93);

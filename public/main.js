@@ -19,9 +19,15 @@ ls.arDevice ||=
     Math.floor(Math.random() * 16).toString(16),
   ).join("");
 const socket = io({ auth: { device: ls.arDevice } });
+const touch =
+  matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 0;
+const mobile =
+  touch &&
+  (matchMedia("(pointer:coarse)").matches ||
+    Math.min(innerWidth, innerHeight) < 600);
 let gfx;
 try {
-  gfx = scene($("world"));
+  gfx = scene($("world"), mobile);
 } catch (e) {
   console.error(e);
   ui.innerHTML =
@@ -75,7 +81,7 @@ function note(m) {
 }
 let audio,
   sound = ls.arSound !== "off",
-  lite = ls.arLite === "1";
+  lite = ls.arLite == null ? mobile : ls.arLite === "1";
 function beep(f = 500, len = 0.09, end = f) {
   if (!sound || !audio) return;
   const t = audio.currentTime,
@@ -108,8 +114,7 @@ let name = ls.arName || "Pilot" + Math.floor(100 + Math.random() * 900),
   keys = new Set(),
   stick = [0, 0],
   ping = 0;
-const touch =
-  matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 0;
+
 const topics = [
   "Cricket",
   "Telugu movies",
@@ -211,7 +216,7 @@ function overlay() {
   if (panel === "help")
     return modal(
       "How to play",
-      `<p>Read the question and find the <b class="gold">first letter</b> of the answer. For Tokyo, bring back any T. Each letter has three copies. Your labels are private, so following another runner leads to a different letter.</p><div class="card">1. Run to a letter and press E to pick it up.<br>2. Change it at another letter if needed.<br>3. Return to the blue center and press E to lock it in.</div><p>First correct +200 · Other correct +100 · Wrong or late 0. Submissions stay hidden until the reveal.</p><small>WASD / arrows to move · Jump yellow hurdles with Space. Steer around purple blocks · Shift to dash · C to switch cameras. In chase view, left and right turn. On touchscreens use the joystick and action buttons.</small>${btn("lite", "Graphics · " + (lite ? "Lite" : "High"))}`,
+      `<p>Read the question and find the <b class="gold">first letter</b> of the answer. For Tokyo, bring back any T. Each letter has three copies. Your labels are private, so following another runner leads to a different letter.</p><div class="card">1. Run to a letter and press E to pick it up.<br>2. Change it at another letter if needed.<br>3. Return to the blue center and press E to lock it in.</div><p>First correct +200 · Other correct +100 · Wrong or late 0. Submissions stay hidden until the reveal.</p><small>WASD / arrows to move · Jump yellow hurdles with Space. Steer around purple blocks · Shift to dash · C to switch cameras. In chase view, left and right turn. On phones, drag the joystick with your left thumb and tap actions with your right. Tap the map to enlarge it or shrink it.</small>${btn("lite", "Graphics · " + (lite ? "Lite" : "High"))}`,
     );
   if (panel === "history")
     return modal(
@@ -321,8 +326,8 @@ function hud() {
    )
    .join("")}<small id="ping"></small></div>
  <div class="tools">${tool("camera", "Camera (C)")}${audioButton()}${tool("exit", "Leave match", "close")}</div>
- <canvas id="map" role="button" tabindex="0" aria-label="Expand private map" width="1200" height="1200"></canvas>
- <div class="mapnote">PRIVATE MAP · 3× A–Z · ${touch ? "TAP" : "M"}</div>
+ <canvas id="map" role="button" tabindex="0" aria-label="Expand private map" width="300" height="300"></canvas>
+ <span class="zoomMark">+</span><div class="mapnote">PRIVATE MAP · 3× A–Z · ${touch ? "TAP" : "M"}</div>
  <div class="glass" id="hint"></div><div id="counter" class="count"></div>
  <div class="glass keys">WASD / ↑↓←→　Move<br>E　Pick up / deliver<br>Shift　Dash · Space　Jump<br>C　Switch camera<br>M　Expand map</div>
  <div id="pad" class="pad"><b></b></div>
@@ -350,26 +355,39 @@ function render() {
     };
   const pad = $("pad");
   if (pad) {
+    let active = null,
+      b;
     const control = (e) => {
-      const b = pad.getBoundingClientRect(),
-        x = ((e.clientX - b.left) / b.width) * 2 - 1,
+      const x = ((e.clientX - b.left) / b.width) * 2 - 1,
         z = ((e.clientY - b.top) / b.height) * 2 - 1,
-        n = Math.max(1, Math.hypot(x, z));
-      stick = [x / n, z / n];
+        n = Math.hypot(x, z);
+      const speed = Math.min(1, Math.max(0, (n - 0.09) / 0.61));
+      stick = n ? [(speed * x) / n, (speed * z) / n] : [0, 0];
       pad.firstChild.style.transform =
         "translate(" + stick[0] * 70 + "%," + stick[1] * 70 + "%)";
     };
     pad.onpointerdown = (e) => {
-      pad.setPointerCapture(e.pointerId);
+      if (active !== null) return;
+      active = e.pointerId;
+      b = pad.getBoundingClientRect();
+      pad.setPointerCapture(active);
       control(e);
     };
     pad.onpointermove = (e) => {
-      if (pad.hasPointerCapture(e.pointerId)) control(e);
+      if (e.pointerId === active) control(e);
     };
-    pad.onlostpointercapture = () => {
+    pad.resetStick = () => {
+      active = null;
       stick = [0, 0];
       pad.firstChild.style.transform = "";
     };
+    pad.onlostpointercapture =
+      pad.onpointercancel =
+      pad.onpointerup =
+        (e) => {
+          if (e.pointerId !== active) return;
+          pad.resetStick();
+        };
   }
 }
 function enter(mode) {
@@ -424,9 +442,9 @@ function action(k) {
       (document.fullscreenElement
         ? document.exitFullscreen()
         : document.documentElement.requestFullscreen()
-      ).catch(() => note("Use F11 for fullscreen."));
+      ).catch(() => note("Fullscreen unavailable in this browser."));
     } catch {
-      note("Use F11 for fullscreen.");
+      note("Fullscreen unavailable in this browser.");
     }
     return;
   }
@@ -495,13 +513,14 @@ ui.oninput = (e) => {
   }
 };
 ui.onpointerdown = (e) => {
-  if (e.target.closest('[data-key="jump"]')) {
+  const button = e.target.closest(".mobile button");
+  if (button) {
     e.preventDefault();
-    action("jump");
+    action(button.dataset.key);
   }
 };
 ui.onclick = (e) => {
-  if (e.detail && e.target.closest('[data-key="jump"]')) return;
+  if (e.detail && e.target.closest(".mobile button")) return;
   const b = e.target.closest("button");
   if (b) action(b.dataset.key);
 };
@@ -509,6 +528,7 @@ function toggleMap() {
   const c = $("map");
   if (!c) return;
   const big = c.classList.toggle("expanded");
+  map();
   c.setAttribute(
     "aria-label",
     big ? "Shrink private map" : "Expand private map",
@@ -534,11 +554,18 @@ window.onkeydown = (e) => {
   if (k && !e.repeat) action(k);
 };
 window.onkeyup = (e) => keys.delete(e.code);
-window.onblur = () => {
+function stopInput() {
+  const pad = $("pad");
+  if (pad) pad.resetStick?.();
   keys.clear();
   stick = [0, 0];
   if (playing()) socket.emit("move", [0, 0]);
-};
+}
+window.onblur = stopInput;
+window.addEventListener("orientationchange", stopInput);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopInput();
+});
 socket.on("connect", () => {
   if ($("online")) $("online").innerHTML = "<b></b>ONLINE";
 });
@@ -627,18 +654,27 @@ let last = 0,
   prev = "",
   paint = 0,
   sec = -1;
-let atlas = null;
+let atlas = null,
+  lastMap = 0,
+  lastDraw = 0;
+function updateText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
 function map() {
-  const screen = $("map").getContext("2d");
+  const canvas = $("map"),
+    expanded = canvas.classList.contains("expanded");
+  const pixels = mobile ? (expanded ? 900 : 300) : 1200;
+  if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
+  const screen = canvas.getContext("2d");
   const me = players[socket.id];
   // Only redraw the 78 static labels on layout, font, or bag changes.
-  const stamp = r.layout + bag + document.fonts.status;
+  const stamp = r.layout + bag + document.fonts.status + pixels;
   if (atlas?.stamp !== stamp) {
     const sheet = document.createElement("canvas");
-    sheet.width = sheet.height = 1200;
+    sheet.width = sheet.height = pixels;
     atlas = { stamp, sheet };
     const c = sheet.getContext("2d");
-    c.scale(2, 2);
+    c.scale(pixels / 600, pixels / 600);
     c.clearRect(0, 0, 600, 600);
     function disk(x, y, r, color) {
       c.fillStyle = color;
@@ -681,7 +717,7 @@ function map() {
     }
   }
   const c = screen;
-  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.setTransform(pixels / 600, 0, 0, pixels / 600, 0, 0);
   c.clearRect(0, 0, 600, 600);
   c.drawImage(atlas.sheet, 0, 0, 600, 600);
   const scale = 279 / radius;
@@ -696,7 +732,8 @@ function map() {
   }
   c.save();
   c.translate(300 + me.x * scale, 300 + me.z * scale);
-  c.scale(0.58, 0.58);
+  const marker = mobile && !expanded ? 1.08 : 0.58;
+  c.scale(marker, marker);
   c.rotate(-yaw);
   c.fillStyle = "#ffdc36";
   c.strokeStyle = "#11245a";
@@ -757,7 +794,10 @@ function frame(now) {
     }
     if (now - paint > 40) {
       paint = now;
-      map();
+      if (!mobile || now - lastMap >= 76 || !atlas) {
+        map();
+        lastMap = now;
+      }
       const i = nearby(me, r.sites),
         key = touch ? "Tap" : "E ·",
         a = myself().done
@@ -774,26 +814,53 @@ function frame(now) {
         "translate(-50%,-50%) rotate(" +
         (Math.atan2(-me.x, me.z) + yaw) +
         "rad)";
-      $("hint").textContent =
-        (bag && bag !== "locked" ? "Holding " + bag + "　·　" : "") + a;
-      $("time").textContent = Math.ceil(left) + "s";
-      $("ping").textContent =
-        (ping ? ping + " ms · " : "") +
-        (me.cool > 0 ? "Dash " + me.cool.toFixed(1) + "s" : "Dash ready");
+      const tip = touch
+        ? myself().done
+          ? "Locked in!"
+          : i === -2 && bag
+            ? "Deliver " + bag
+            : i >= 0 && bag !== r.layout[i]
+              ? (bag ? "Swap for " : "Pick up ") + r.layout[i]
+              : bag
+                ? bag + " · Return to center"
+                : "Find the first letter"
+        : (bag && bag !== "locked" ? "Holding " + bag + "　·　" : "") + a;
+      updateText($("hint"), tip);
+      updateText($("time"), Math.ceil(left) + "s");
+      if (!touch)
+        updateText(
+          $("ping"),
+          (ping ? ping + " ms · " : "") +
+            (me.cool > 0 ? "Dash " + me.cool.toFixed(1) + "s" : "Dash ready"),
+        );
       $("bar").style.transform =
         "scaleX(" +
         Math.min(1, left / (r.phase === "play" ? r.seconds : 3)) +
         ")";
       $("bar").style.background = left < 6 ? "#ff765e" : "#42edc5";
-      $("counter").textContent =
-        r.phase === "countdown" ? Math.ceil(left) || "GO!" : "";
+      updateText(
+        $("counter"),
+        r.phase === "countdown" ? String(Math.ceil(left) || "GO!") : "",
+      );
       if (Math.ceil(left) !== sec) {
         sec = Math.ceil(left);
         if (sec <= 3) beep(340, 0.08);
       }
       if (touch) {
-        document.querySelector('[data-key="use"]').textContent =
-          i === -2 && bag ? "Deliver" : "Pick up";
+        updateText(
+          document.querySelector('[data-key="use"]'),
+          myself().done
+            ? "Locked"
+            : i === -2 && bag
+              ? "Deliver"
+              : bag
+                ? "Swap"
+                : "Pick up",
+        );
+        updateText(
+          document.querySelector('[data-key="dash"]'),
+          me.cool > 0 ? Math.ceil(me.cool) + "s" : "Dash",
+        );
       }
     }
   } else if ($("next"))
@@ -802,7 +869,10 @@ function frame(now) {
       " in " +
       Math.ceil(left) +
       "s";
-  gfx.draw(now / 1000, players, socket.id, chase, yaw, bag);
+  if (!mobile || now - lastDraw >= (playing() ? 15 : 32)) {
+    gfx.draw(now / 1000, players, socket.id, chase, yaw, bag);
+    lastDraw = now;
+  }
   requestAnimationFrame(frame);
 }
 render();

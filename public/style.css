@@ -894,3 +894,397 @@ textarea::placeholder {
     width: 35vh;
   }
 }
+
+/* Phone layout. Keep the middle of the arena clear for movement. */
+:root {
+  --t: max(9px, env(safe-area-inset-top));
+  --l: max(12px, env(safe-area-inset-left));
+  --r: max(12px, env(safe-area-inset-right));
+  --b: max(14px, env(safe-area-inset-bottom));
+}
+.zoomMark {
+  display: none;
+}
+.hud.touch {
+  inset: var(--t) var(--r) var(--b) var(--l);
+  --mapSize: clamp(86px, min(20vw, 32dvh), 152px);
+  --stick: clamp(92px, min(25vw, 29dvh), 119px);
+  --action: clamp(48px, 13vmin, 62px);
+}
+.touch .question {
+  top: 0;
+  width: min(58%, 650px);
+  font-size: clamp(14px, 2vw, 20px);
+  border-radius: 14px;
+  padding: 7px 12px;
+  overflow-wrap: anywhere;
+}
+.touch .question .line {
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.touch #time {
+  color: #ffe86a;
+  font-size: 14px;
+}
+.touch .bar {
+  height: 3px;
+  margin-top: 6px;
+}
+.hud.touch .tools {
+  top: 0;
+  right: 0;
+  gap: 6px;
+  flex-direction: column;
+}
+.hud.touch .icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  font-size: 16px;
+}
+.touch #map:not(.expanded) {
+  width: var(--mapSize);
+  left: 0;
+  top: 0;
+  touch-action: none;
+}
+.touch #map:not(.expanded) + .zoomMark {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: calc(var(--mapSize) - 26px);
+  left: calc(var(--mapSize) - 26px);
+  width: 24px;
+  height: 24px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #0c3779;
+  font: bold 19px/1 Arial;
+}
+.hud.touch #map.expanded {
+  width: min(94vw, 76dvh);
+  top: 59%;
+  filter: none;
+  touch-action: none;
+}
+.touch .pad {
+  left: 4px;
+  bottom: 5px;
+  width: var(--stick);
+  height: var(--stick);
+  border: 2px solid #ecfaffb0;
+  background: #081d507a;
+  box-shadow: inset 0 0 0 6px #ffffff1c;
+}
+.touch .pad b {
+  background: linear-gradient(#fff, #a5e6ff);
+  box-shadow: 0 3px 0 #276ca8;
+  pointer-events: none;
+}
+.hud.touch .mobile {
+  bottom: 6px;
+  right: 3px;
+  display: grid;
+  grid-template-columns: var(--action) var(--action);
+  gap: 12px 10px;
+  align-items: center;
+  justify-items: center;
+}
+.hud.touch .mobile button {
+  width: var(--action);
+  height: var(--action);
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  font: 18px Fast;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch [data-key="jump"] {
+  grid-column: 2;
+}
+.touch [data-key="dash"] {
+  grid-column: 1;
+  grid-row: 2;
+}
+.hud.touch .mobile [data-key="use"] {
+  width: calc(var(--action) + 8px);
+  height: calc(var(--action) + 8px);
+  font-size: 16px;
+}
+.touch #hint {
+  bottom: 5px;
+  padding: 7px 12px;
+  font-size: 13px;
+  max-width: 43vw;
+  white-space: normal;
+  border-radius: 30px;
+}
+.touch .runner {
+  font-size: 10px;
+  padding: 2px 6px;
+}
+.touch #arrow {
+  top: 34%;
+  width: 32px;
+  height: 32px;
+  font-size: 24px;
+  line-height: 28px;
+}
+.touch .count {
+  font-size: 60px;
+  top: 34%;
+}
+@media (orientation: portrait) {
+  .hud.touch {
+    --mapSize: clamp(92px, min(30vw, 18dvh), 148px);
+    --stick: clamp(96px, 26vw, 128px);
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 12px;
+  }
+  .touch .question {
+    position: relative;
+    left: auto;
+    transform: none;
+    width: 100%;
+    font-size: clamp(15px, 4vw, 19px);
+  }
+  .hud.touch .tools,
+  .touch #map:not(.expanded),
+  .touch .zoomMark {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .hud.touch .tools {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .touch #hint {
+    bottom: calc(var(--action) * 2 + 42px);
+    width: max-content;
+    max-width: 88vw;
+  }
+  .touch #arrow {
+    top: 36%;
+    left: 50%;
+  }
+}
+@media (pointer: coarse), (max-width: 600px) {
+  nav {
+    top: var(--t);
+    left: var(--l);
+    right: var(--r);
+    gap: 6px;
+  }
+  nav .icon,
+  .panel .icon {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    font-size: 16px;
+  }
+  .veil,
+  .custom {
+    padding: var(--t) var(--r) var(--b) var(--l);
+    backdrop-filter: none;
+  }
+  .panel {
+    max-height: 100%;
+    padding: 15px;
+    gap: 11px;
+    border-radius: 20px;
+    font-size: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    overscroll-behavior: contain;
+  }
+  .panel h2 {
+    font-size: 29px;
+  }
+  .panel small,
+  .panel label {
+    font-size: 12px;
+  }
+  .panel input,
+  .panel select,
+  .field input,
+  .panel textarea {
+    font-size: 16px;
+    padding: 8px;
+  }
+  .panel .line,
+  .row {
+    gap: 8px;
+  }
+  .panel .line {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .panel .card {
+    padding: 9px;
+  }
+  .panel button:not(.icon) {
+    min-height: 40px;
+    padding: 7px 10px;
+  }
+  .panel .cta,
+  .panel .blue {
+    font-size: 21px;
+  }
+  .panel .soft {
+    font-size: 14px;
+  }
+  .panel .pick button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #toast {
+    font-size: 13px;
+    width: max-content;
+    max-width: 88vw;
+  }
+  .home .field {
+    padding: 3px 5px 3px 10px;
+    gap: 4px;
+  }
+  .home .field button {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .home .soft,
+  .home .blue {
+    font-size: 15px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .home .blue {
+    font-size: 18px;
+  }
+}
+@media (max-aspect-ratio: 92/100) and (max-width: 900px) {
+  .home {
+    bottom: var(--b);
+    gap: clamp(10px, 1.6dvh, 15px);
+    width: min(89%, 380px);
+  }
+  .home .logo {
+    top: max(11dvh, calc(var(--t) + 55px));
+    font-size: min(15vw, 8dvh);
+  }
+  .home > .cta {
+    font-size: 24px;
+    min-height: 48px;
+    padding: 6px;
+  }
+  .home .link {
+    font-size: 14px;
+    min-height: 38px;
+  }
+  .pager {
+    bottom: max(39%, calc(var(--b) + 238px));
+    min-width: 180px;
+    padding: 4px;
+  }
+  .pager button {
+    min-height: 36px;
+  }
+  .custom .panel {
+    max-height: 55dvh;
+  }
+}
+@media (max-height: 690px) and (orientation: portrait) {
+  .pager {
+    display: none;
+  }
+  .home .logo {
+    font-size: 7dvh;
+  }
+}
+@media (max-height: 610px) and (orientation: landscape) {
+  .home {
+    left: max(5%, var(--l));
+    width: min(45%, 355px);
+    gap: 11px;
+    top: calc(50% + 24px);
+  }
+  .home .logo {
+    font-size: min(12dvh, 8vw);
+  }
+  .home .field input {
+    padding: 2px;
+  }
+  .home .row button {
+    min-height: 38px;
+    font-size: 14px;
+  }
+  .pager {
+    bottom: var(--b);
+  }
+  .custom .panel {
+    width: 52%;
+  }
+  .panel:has(#topic) {
+    grid-template-columns: 1fr 1fr;
+    width: min(600px, 100%);
+  }
+  .panel:has(#topic) > :is(.line, .row, textarea, small, button) {
+    grid-column: 1/-1;
+  }
+  .panel:has(#topic) > label {
+    grid-row: 2;
+  }
+  .panel:has(#topic) > small {
+    display: none;
+  }
+  .hud.touch .tools {
+    flex-direction: row;
+  }
+  .hud.touch .question {
+    width: min(55%, calc(100% - 276px));
+    font-size: 14px;
+  }
+  .touch #hint {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+  .touch #arrow {
+    top: 40%;
+    left: 65%;
+  }
+}
+@media (max-height: 355px) and (orientation: landscape) {
+  .home .logo {
+    display: none;
+  }
+  .hud.touch .tools {
+    flex-direction: column;
+  }
+  .hud.touch .question {
+    width: 58%;
+  }
+}
+.touch #runners {
+  position: absolute;
+  inset: 0;
+}
+@media (orientation: portrait) {
+  .hud.touch .question {
+    grid-area: 1/1;
+    align-self: start;
+  }
+  .hud.touch {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hud.touch #map.expanded {
+    top: 51%;
+    width: min(94vw, 64dvh);
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .hud.touch #map.expanded {
+    top: 63%;
+    width: 70dvh;
+  }
+}
